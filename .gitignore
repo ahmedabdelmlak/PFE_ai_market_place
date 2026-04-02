@@ -1,0 +1,71 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Python
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node / Next.js
+node_modules/
+frontend/node_modules/
+frontend/.next/
+
+# Local runtime data
+backend/uploads/
+backend/sandbox_runs/
+backend/docker_tests/
+
+# Build artifacts
+*.log
+*.tmp
+
+# Docker image archives and local model binaries
+*.tar
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.onnx
+*.ckpt
+*.h5
+
+# Keep model source code, ignore heavy downloaded artifacts
+models/**/model/
+models/**/*.safetensors
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+dist/
+.npm/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Docker
+uploads/
+
+# OS
+.DS_Store
+Thumbs.db
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp

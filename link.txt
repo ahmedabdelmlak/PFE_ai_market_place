@@ -1,0 +1,12 @@
+# Frontend (browser)
+Start-Process "http://localhost"
+
+# API health + docs
+curl http://localhost/api/health
+Start-Process "http://localhost/api/docs"
+
+# View backend logs
+docker logs ai_marketplace_backend --tail 200
+
+# Stop the stack
+docker compose down
