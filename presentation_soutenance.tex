@@ -1,0 +1,406 @@
+% ============================================================
+%  PRÉSENTATION DE SOUTENANCE PFE
+%  AI Marketplace - Plateforme de Marketplace pour Modèles IA
+%  Compilation: pdflatex
+% ============================================================
+
+\documentclass[10pt,aspectratio=169]{beamer}
+\usetheme{Madrid}
+\usecolortheme{default}
+\usefonttheme{professionalfonts}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{textcomp}
+
+\definecolor{primaryblue}{RGB}{30,58,138}
+\definecolor{secondaryblue}{RGB}{37,99,235}
+\definecolor{accentblue}{RGB}{96,165,250}
+\definecolor{darkbg}{RGB}{15,23,42}
+\definecolor{success}{RGB}{34,197,94}
+\definecolor{warning}{RGB}{234,179,8}
+\definecolor{danger}{RGB}{239,68,68}
+
+\setbeamercolor{title}{fg=white,bg=primaryblue}
+\setbeamercolor{frametitle}{fg=white,bg=primaryblue}
+\setbeamercolor{structure}{fg=secondaryblue}
+\setbeamercolor{block title}{fg=white,bg=secondaryblue}
+\setbeamercolor{block body}{fg=black,bg=secondaryblue!10}
+\setbeamercolor{section in head/foot}{fg=white,bg=primaryblue!80}
+
+\setbeamertemplate{headline}{}
+\setbeamertemplate{footline}{
+    \leavevmode\hbox{
+        \begin{beamercolorbox}[wd=.3\paperwidth,ht=2.5ex,dp=1.125ex,leftskip=.3cm]{section in head/foot}
+            \insertshorttitle
+        \end{beamercolorbox}
+        \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.5ex,dp=1.125ex,center]{section in head/foot}
+            \insertshortauthor
+        \end{beamercolorbox}
+        \begin{beamercolorbox}[wd=.2\paperwidth,ht=2.5ex,dp=1.125ex,rightskip=.3cm]{section in head/foot}
+            \insertframenumber{} / \inserttotalframenumber
+        \end{beamercolorbox}
+    }
+}
+\setbeamertemplate{itemize items}[square]
+
+\newcommand{\tech}[1]{\texttt{\textbf{\color{secondaryblue}#1}}}
+\newcommand{\hl}[1]{\textcolor{secondaryblue}{\textbf{#1}}}
+\newcommand{\faCheck}{\textcolor{green!60!black}{\checkmark}}
+\newcommand{\faTimes}{\textcolor{red}{\relax}\;}
+
+\title[AI Marketplace]{\Huge AI Marketplace}
+\subtitle{Plateforme de Marketplace pour Modèles d'Intelligence Artificielle}
+\author[Ahmed ABDELMLAK]{Ahmed ABDELMLAK}
+\institute[PFE 2025-2026]{Projet de Fin d'Études\\Année Universitaire 2025--2026}
+\date{\today}
+
+\begin{document}
+
+% ===== SLIDE 1 : TITRE =====
+{
+\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+    \begin{center}\vspace{1cm}
+        {\color{secondaryblue}\rule{10cm}{2pt}}\\[0.5cm]
+        {\Huge\bfseries\color{primaryblue} AI Marketplace}\\[0.3cm]
+        {\Large\color{secondaryblue} Plateforme de Marketplace\\pour Modèles d'IA}\\[1cm]
+        {\color{darkbg}\rule{10cm}{2pt}}\\[1cm]
+        {\large\textbf{Ahmed ABDELMLAK}}\\[0.3cm]
+        {\normalsize Projet de Fin d'Études -- 2025/2026}
+    \end{center}
+\end{frame}
+}
+
+% ===== SLIDE 2 : PLAN =====
+\begin{frame}{Plan}
+    \begin{columns}[T]
+        \column{0.5\textwidth}
+            \begin{enumerate}
+                \item Contexte \& Problématique
+                \item Objectifs
+                \item État de l'art
+                \item Architecture
+                \item Protocole Sandbox
+                \item Fonctionnalités
+            \end{enumerate}
+        \column{0.5\textwidth}
+            \begin{enumerate}\setcounter{enumi}{6}
+                \item Stack Technique
+                \item Démonstration
+                \item Tests \& Validation
+                \item Résultats
+                \item Limites \& Perspectives
+                \item Conclusion
+            \end{enumerate}
+    \end{columns}
+\end{frame}
+
+% ===== SLIDE 3 : CONTEXTE =====
+\begin{frame}{Contexte \& Problématique}
+    \begin{block}{L'IA : une révolution}
+        \begin{itemize}
+            \item Marché mondial : 300+ milliards \$ en 2025
+            \item Milliers de modèles spécialisés : NLP, vision, audio, code...
+            \item Utilisateurs finaux de plus en plus non-techniciens
+        \end{itemize}
+    \end{block}
+    \vspace{0.3cm}
+    \begin{alertblock}{Le problème}
+        \begin{itemize}
+            \item Accès fragmenté -- pas de plateforme unifiée
+            \item Barrière technique -- plateformes existantes ciblent les experts
+            \item Monétisation absente -- difficile de vendre ses modèles
+            \item Pas de ``test avant achat'' sécurisé
+        \end{itemize}
+    \end{alertblock}
+\end{frame}
+
+% ===== SLIDE 4 : OBJECTIFS =====
+\begin{frame}{Objectifs}
+    \begin{columns}[T]
+        \column{0.33\textwidth}
+            \begin{block}{Utilisateur}
+                \begin{itemize}
+                    \item Catalogue riche
+                    \item Recherche avancée
+                    \item \hl{Sandbox interactif}
+                    \item Achat + licence
+                    \item Avis \& notes
+                \end{itemize}
+            \end{block}
+        \column{0.33\textwidth}
+            \begin{block}{Développeur}
+                \begin{itemize}
+                    \item Upload Docker .tar
+                    \item Tests automatisés
+                    \item Gestion modèles
+                    \item \hl{Stats \& revenus}
+                \end{itemize}
+            \end{block}
+        \column{0.33\textwidth}
+            \begin{block}{Administrateur}
+                \begin{itemize}
+                    \item Validation modèles
+                    \item Gestion utilisateurs
+                    \item Signalements
+                    \item \hl{Statistiques}
+                \end{itemize}
+            \end{block}
+    \end{columns}
+\end{frame}
+
+% ===== SLIDE 5 : ÉTAT DE L'ART =====
+\begin{frame}{État de l'art}
+    \begin{table}
+        \centering\resizebox{\textwidth}{!}{%
+        \begin{tabular}{l c c c c}
+            \toprule
+            \textbf{Fonctionnalité} & \textbf{Hugging Face} & \textbf{Replicate} & \textbf{ModelZoo} & \textbf{\color{secondaryblue}AI Marketplace} \\
+            \midrule
+            Catalogue           & \faCheck & \faCheck & \faCheck & \faCheck \\
+            Sandbox test-achat  & \faCheck & Partiel  & \faTimes  & \faCheck \\
+            Paiement intégré    & \faTimes  & \faCheck & \faTimes  & \faCheck \\
+            Tests automatisés   & \faTimes  & \faTimes  & \faTimes  & \faCheck \\
+            Console Admin       & Partiel & Partiel  & \faTimes  & \faCheck \\
+            Open Source         & Partiel & \faTimes  & \faCheck & \faCheck \\
+            \bottomrule
+        \end{tabular}}
+    \end{table}
+    \begin{center}\large{\hl{Seule solution} combinant toutes ces fonctionnalités.}\end{center}
+\end{frame}
+
+% ===== SLIDE 6 : ARCHITECTURE =====
+\begin{frame}{Architecture Microservices}
+    \begin{center}
+        \begin{tikzpicture}[scale=0.85]
+            \tikzstyle{service} = [rectangle, draw, fill=primaryblue!15, text width=3cm, text centered, rounded corners, minimum height=1.5cm]
+            \tikzstyle{db} = [rectangle, draw, fill=green!15, text width=2cm, text centered, rounded corners, minimum height=1cm]
+            \tikzstyle{arrow} = [thick,<->,>=stealth, color=secondaryblue]
+            
+            \node[service] (nginx) at (0,0) {\textbf{Nginx}\\Proxy :80};
+            \node[service] (front) at (-3.5,-3) {\textbf{Frontend}\\Next.js 14};
+            \node[service] (back) at (3.5,-3) {\textbf{Backend}\\FastAPI + Docker CLI};
+            \node[db] (pg) at (-2,-6) {\textbf{PostgreSQL}\\Données};
+            \node[db] (redis) at (5,-6) {\textbf{Redis}\\Cache};
+            
+            \draw[arrow] (nginx) -- (front);
+            \draw[arrow] (nginx) -- (back);
+            \draw[arrow] (back) -- (pg);
+            \draw[arrow] (back) -- (redis);
+        \end{tikzpicture}
+    \end{center}
+    \begin{center}\small\textbf{5 services} orchestrés par Docker Compose + Nginx reverse proxy\end{center}
+\end{frame}
+
+% ===== SLIDE 7 : PROTOCOLE SANDBOX =====
+\begin{frame}{Protocole Sandbox}
+    \begin{columns}[T]
+        \column{0.45\textwidth}
+            \begin{block}{Contrat}
+                \begin{enumerate}
+                    \item \textbf{Entrée :} \texttt{/sandbox/input.txt}
+                    \item \textbf{Params :} \texttt{/sandbox/params.json}
+                    \item \textbf{Sortie :} \texttt{/sandbox/output/}
+                    \item \textbf{Sécurité :}
+                        \begin{itemize}
+                            \item \texttt{--network=none}
+                            \item \texttt{--memory=512m}
+                            \item \texttt{--cpus=1}
+                        \end{itemize}
+                \end{enumerate}
+            \end{block}
+        \column{0.55\textwidth}
+            \begin{block}{Cycle d'exécution}
+                \small
+                \begin{enumerate}
+                    \item docker create <image>
+                    \item docker cp input/ -> conteneur
+                    \item docker start -a
+                    \item docker cp output/ <-
+                    \item docker rm (nettoyage)
+                \end{enumerate}
+            \end{block}
+    \end{columns}
+\end{frame}
+
+% ===== SLIDE 8 : FONCTIONNALITÉS =====
+\begin{frame}{Fonctionnalités Clés}
+    \begin{columns}[T]
+        \column{0.5\textwidth}
+            \begin{itemize}
+                \item \textbf{Catalogue} -- recherche plein texte, filtres, tri
+                \item \textbf{Sandbox} -- test interactif avec limites d'essais
+                \item \textbf{Achat} -- licence en un clic
+                \item \textbf{Notifications} -- polling 15s, badge non lues
+                \item \textbf{Portail Développeur} -- upload .tar, tests auto
+            \end{itemize}
+        \column{0.5\textwidth}
+            \begin{itemize}
+                \item \textbf{Console Admin} -- validation, stats, users
+                \item \textbf{Logs d'exécution} -- commandes Docker visibles
+                \item \textbf{Params configurables} -- select, number, boolean
+                \item \textbf{Guide interactif} -- build + sandbox + export
+                \item \textbf{10 modèles testés} -- NLP, vision, audio, data
+            \end{itemize}
+    \end{columns}
+\end{frame}
+
+% ===== SLIDE 9 : STACK =====
+\begin{frame}{Stack Technique}
+    \begin{columns}[T]
+        \column{0.33\textwidth}
+            \begin{block}{Frontend}
+                \begin{itemize}
+                    \item \tech{Next.js 14}
+                    \item \tech{React} + TypeScript
+                    \item \tech{Tailwind CSS}
+                    \item \tech{Zustand} (state)
+                    \item \tech{Axios}
+                \end{itemize}
+            \end{block}
+        \column{0.33\textwidth}
+            \begin{block}{Backend}
+                \begin{itemize}
+                    \item \tech{FastAPI} (async)
+                    \item \tech{SQLAlchemy 2.0}
+                    \item \tech{Pydantic v2}
+                    \item \tech{JWT} + RBAC
+                    \item \tech{SlowAPI}
+                \end{itemize}
+            \end{block}
+        \column{0.33\textwidth}
+            \begin{block}{Infrastructure}
+                \begin{itemize}
+                    \item \tech{Docker Compose}
+                    \item \tech{Nginx 1.25}
+                    \item \tech{PostgreSQL 16}
+                    \item \tech{Redis 7}
+                \end{itemize}
+            \end{block}
+    \end{columns}
+\end{frame}
+
+% ===== SLIDE 10 : DÉMONSTRATION =====
+\begin{frame}{Plan de Démonstration}
+    \begin{block}{Scénario (10-12 min)}
+        \begin{enumerate}
+            \item \textbf{Page d'accueil} -- landing, stats, modèles vedettes
+            \item \textbf{Catalogue} -- recherche, filtres, tri
+            \item \textbf{Détail modèle} -- fiche complète, exemples
+            \item \textbf{\hl{Sandbox} (point fort)} -- test en direct
+            \item \textbf{Achat} -- processus en un clic
+            \item \textbf{Portail Développeur} -- upload + test auto
+            \item \textbf{Console Admin} -- validation, stats
+        \end{enumerate}
+    \end{block}
+\end{frame}
+
+% ===== SLIDE 11 : TESTS =====
+\begin{frame}{Tests \& Validation}
+    \begin{columns}[T]
+        \column{0.5\textwidth}
+            \begin{block}{Tests Backend}
+                \begin{itemize}
+                    \item Unitaires : auth JWT, validation
+                    \item Intégration : API + DB + Docker
+                    \item E2E : Pipeline validation modèles
+                \end{itemize}
+            \end{block}
+        \column{0.5\textwidth}
+            \begin{block}{Tests Modèles (10 validés)}
+                \begin{itemize}
+                    \item NLP : sentiment, similarité, NER
+                    \item Vision : digit, OCR, sketch, palette
+                    \item Audio : TTS multi-voix
+                    \item Data : iris, diabetes, QR, wordcloud
+                \end{itemize}
+            \end{block}
+    \end{columns}
+\end{frame}
+
+% ===== SLIDE 12 : RÉSULTATS =====
+\begin{frame}{Résultats}
+    \begin{center}
+        \begin{tabular}{l c c}
+            \toprule
+            \textbf{Livrable} & \textbf{État} & \textbf{Lignes} \\
+            \midrule
+            Frontend (Next.js)        & \faCheck\ Livré & 5 000+ \\
+            Backend (FastAPI)         & \faCheck\ Livré & 4 500+ \\
+            Config (Docker/Nginx)     & \faCheck\ Livré & 300+ \\
+            Documentation             & \faCheck\ Livré & 600+ \\
+            \textbf{Total}            & \textbf{\faCheck} & \textbf{10 000+} \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \vspace{0.3cm}
+    \begin{columns}
+        \column{0.33\textwidth}\centering 3 rôles\\{\small User, Dev, Admin}
+        \column{0.33\textwidth}\centering 5 services\\{\small Dockerisés}
+        \column{0.33\textwidth}\centering 77 endpoints\\{\small API REST}
+    \end{columns}
+\end{frame}
+
+% ===== SLIDE 13 : LIMITES & PERSPECTIVES =====
+\begin{frame}{Limites \& Perspectives}
+    \begin{columns}[T]
+        \column{0.5\textwidth}
+            \begin{alertblock}{Limites}
+                \begin{itemize}
+                    \item Paiements simulés
+                    \item Scalabilité horizontale
+                    \item Pas d'app mobile
+                \end{itemize}
+            \end{alertblock}
+        \column{0.5\textwidth}
+            \begin{block}{Perspectives}
+                \begin{itemize}
+                    \item Stripe / Flooz
+                    \item Kubernetes
+                    \item CI/CD GitHub Actions
+                    \item App React Native
+                    \item Moteur recommandation
+                \end{itemize}
+            \end{block}
+    \end{columns}
+\end{frame}
+
+% ===== SLIDE 14 : CONCLUSION =====
+\begin{frame}{Conclusion}
+    \begin{center}\Large
+        \textbf{AI Marketplace} c'est :\\[0.5cm]
+        \begin{itemize}
+            \item Une plateforme \hl{complète} (Web + API)
+            \item Une architecture \hl{moderne} (Microservices + Docker)
+            \item Un protocole sandbox \hl{innovant}
+            \item Des tests \hl{automatisés}
+            \item 10 modèles IA \hl{validés}
+        \end{itemize}
+        \vspace{0.5cm}
+        {\large\hl{Tout utilisateur peut découvrir, tester\\et acquérir des modèles d'IA en quelques clics.}}
+    \end{center}
+\end{frame}
+
+% ===== SLIDE 15 : REMERCIEMENTS =====
+{
+\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+    \begin{center}\vspace{2cm}
+        {\Huge\bfseries\color{primaryblue} Merci}\\[0.5cm]
+        {\Large\color{secondaryblue} pour votre attention}\\[2cm]
+        {\color{darkbg}\rule{8cm}{1pt}}\\[1cm]
+        {\Large\textbf{Des questions ?}}
+    \end{center}
+\end{frame}
+}
+
+\end{document}

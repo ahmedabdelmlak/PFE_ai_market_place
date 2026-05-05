@@ -182,4 +182,9 @@ docker compose exec backend bash
 ### Re-seed database
 ```bash
 docker compose exec backend python seed.py
+
+
+### restart 
+```bash
+docker compose restart backend
 ```

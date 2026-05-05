@@ -22,12 +22,15 @@ class PurchaseOut(BaseModel):
 class ReviewCreate(BaseModel):
     rating: int
     comment: Optional[str] = None
+    is_anonymous: bool = False
 
 
 class ReviewOut(BaseModel):
     id: UUID
     rating: int
     comment: Optional[str] = None
+    is_anonymous: bool = False
+    username: Optional[str] = None
     created_at: datetime
     user_id: UUID
     model_config = {"from_attributes": True}

@@ -1,3 +1,3 @@
-from routers import auth, models, users, developer, admin, payments, reviews, reports
+from routers import auth, models, users, developer, admin, payments, reviews, reports, notifications, wishlist
 
-__all__ = ["auth", "models", "users", "developer", "admin", "payments", "reviews", "reports"]
+__all__ = ["auth", "models", "users", "developer", "admin", "payments", "reviews", "reports", "notifications", "wishlist"]

@@ -4,8 +4,7 @@ import { Bot, Github, Twitter, Linkedin } from "lucide-react";
 const links = {
   Product: [
     { label: "Marketplace", href: "/marketplace" },
-    { label: "Sandbox", href: "/sandbox" },
-    { label: "Desktop App", href: "/download" },
+    { label: "Library", href: "/library" },
     { label: "API Docs", href: "/docs" },
   ],
   Company: [

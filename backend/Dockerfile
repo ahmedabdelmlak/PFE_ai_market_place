@@ -23,4 +23,4 @@ RUN mkdir -p /app/uploads /app/docker_tests /app/sandbox_runs
 
 EXPOSE 8000
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--timeout-keep-alive", "7200", "--h11-max-incomplete-event-size", "10000000"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "7200", "--loop", "asyncio"]

@@ -7,9 +7,11 @@ export function cn(...inputs: ClassValue[]) {
 
 export function formatPrice(price: number): string {
   if (price === 0) return "Free";
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("fr-TN", {
     style: "currency",
-    currency: "USD",
+    currency: "TND",
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
   }).format(price);
 }
 

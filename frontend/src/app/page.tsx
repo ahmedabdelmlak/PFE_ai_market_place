@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   ArrowRight, Zap, Shield, Globe, Star,
-  TrendingUp, Users, Code2, Bot, Sparkles
+  TrendingUp, Users, Code2, Bot, Sparkles, Flame
 } from "lucide-react";
 import api from "@/lib/api";
 import { AIModel } from "@/types";
@@ -59,13 +59,20 @@ const CATEGORIES = [
 export default function HomePage() {
   const { user, loadFromStorage } = useAuthStore();
   const [featured, setFeatured] = useState<AIModel[]>([]);
+  const [trending, setTrending] = useState<AIModel[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     loadFromStorage();
-    api.get("/models/featured")
-      .then((r) => setFeatured(r.data))
-      .catch(() => setFeatured([]))
+    Promise.all([
+      api.get("/models/featured"),
+      api.get("/models/trending"),
+    ])
+      .then(([featuredRes, trendingRes]) => {
+        setFeatured(featuredRes.data);
+        setTrending(trendingRes.data);
+      })
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
@@ -149,14 +156,6 @@ export default function HomePage() {
             transition={{ delay: 0.5 }}
             className="flex items-center justify-center gap-6 mt-12 text-white/30 text-sm"
           >
-            <span className="flex items-center gap-1.5">
-              <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-              4.9 average rating
-            </span>
-            <span className="w-1 h-1 rounded-full bg-white/20" />
-            <span>No credit card required</span>
-            <span className="w-1 h-1 rounded-full bg-white/20" />
-            <span>SOC 2 compliant</span>
           </motion.div>
         </div>
       </section>
@@ -200,6 +199,32 @@ export default function HomePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {featured.map((model) => (
                 <ModelCard key={model.id} model={model} featured />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ─── Trending This Week ─────────────────────────────── */}
+      {!loading && trending.length > 0 && (
+        <section className="py-20 bg-gradient-to-b from-brand-950/20 to-transparent">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <div className="flex items-center justify-between mb-10">
+              <div>
+                <h2 className="section-title flex items-center gap-3">
+                  <Flame className="w-7 h-7 text-orange-400" />
+                  Top Buys This Week
+                </h2>
+                <p className="text-white/40 mt-2">Most purchased models in the last 7 days</p>
+              </div>
+              <Link href="/marketplace" className="btn-outline py-2 px-4 text-sm">
+                Browse all
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {trending.map((model) => (
+                <ModelCard key={model.id} model={model} />
               ))}
             </div>
           </div>

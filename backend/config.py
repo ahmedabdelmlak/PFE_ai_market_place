@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     SMTP_PASS: str = ""
     EMAILS_FROM: str = "noreply@aimarketplace.com"
 
+    # Stripe
+    STRIPE_SECRET_KEY: str = ""
+    STRIPE_PUBLISHABLE_KEY: str = ""
+
+    # Frontend
+    FRONTEND_URL: str = "http://localhost"
+
     @property
     def origins(self) -> List[str]:
         return [o.strip() for o in self.ALLOWED_ORIGINS.split(",")]

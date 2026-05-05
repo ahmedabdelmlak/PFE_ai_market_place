@@ -17,11 +17,11 @@ def slug(name: str, suffix: str = "") -> str:
 
 
 USERS = [
-    {"email": "admin@demo.com", "username": "admin", "full_name": "Admin User",
+    {"email": "admin@demo.com", "username": "admin", "full_name": "Ahmed Abdelmalak",
      "password": "Admin@2026", "role": UserRole.admin},
-    {"email": "dev@demo.com", "username": "ai_developer", "full_name": "AI Developer",
+    {"email": "dev@demo.com", "username": "ai_developer", "full_name": "Ahmed Abdelmalak",
      "password": "Dev@2026", "role": UserRole.developer},
-    {"email": "user@demo.com", "username": "regular_user", "full_name": "Regular User",
+    {"email": "user@demo.com", "username": "regular_user", "full_name": "Ahmed Abdelmalak",
      "password": "User@2026", "role": UserRole.user},
 ]
 

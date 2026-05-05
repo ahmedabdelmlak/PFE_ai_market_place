@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { notFound, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  Star, Download, ArrowLeft, Play, ShoppingCart,
-  CheckCircle2, Code2, Tag, Globe, Lock, Cpu, Users
+  Star, Download, ArrowLeft, ShoppingCart,
+  CheckCircle2, Tag, Lock, Cpu, Users, Library,
+  MessageSquare, X
 } from "lucide-react";
 import api from "@/lib/api";
-import { AIModel, ModelParam } from "@/types";
+import { AIModel, RentalOption, Review } from "@/types";
 import { formatPrice, formatNumber, getCategoryColor, getCategoryIcon, formatDate, cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "@/components/ui/Toaster";
@@ -19,60 +20,80 @@ export default function ModelDetailPage({ params }: { params: { slug: string } }
   const { user } = useAuthStore();
   const [model, setModel] = useState<AIModel | null>(null);
   const [loading, setLoading] = useState(true);
-  const [sandboxPrompt, setSandboxPrompt] = useState("");
-  const [sandboxResult, setSandboxResult] = useState<{
-    output_type: string; content: string; mime_type: string;
-    filename: string | null; latency_ms: number;
-  } | null>(null);
-  const [sandboxLoading, setSandboxLoading] = useState(false);
-  const [sandboxParams, setSandboxParams] = useState<Record<string, any>>({});
   const [purchasing, setPurchasing] = useState(false);
-  const [activeTab, setActiveTab] = useState<"overview" | "docs" | "examples">("overview");
+  const [isPurchased, setIsPurchased] = useState(false);
+  const [rentalPeriod, setRentalPeriod] = useState<string | null>(null); // null = buy
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [newReview, setNewReview] = useState({ rating: 0, comment: "", is_anonymous: false });
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [activeTab, setActiveTab] = useState<"overview" | "examples">("overview");
 
   useEffect(() => {
     api.get(`/models/${params.slug}`)
       .then((r) => {
         setModel(r.data);
-        // Initialize sandbox params with defaults
-        const defaults: Record<string, any> = {};
-        (r.data.model_params || []).forEach((p: ModelParam) => {
-          defaults[p.name] = p.default ?? (p.type === "boolean" ? false : p.type === "number" ? (p.min ?? 0) : "");
-        });
-        setSandboxParams(defaults);
+        return r.data.id;
+      })
+      .then((modelId) => {
+        api.get("/payments/purchased-ids")
+          .then((r) => setIsPurchased(r.data.model_ids.includes(modelId)))
+          .catch(() => {});
+        api.get(`/reviews/${modelId}`)
+          .then((r) => setReviews(r.data))
+          .catch(() => {});
       })
       .catch(() => setModel(null))
       .finally(() => setLoading(false));
-    // Load auth from storage
     useAuthStore.getState().loadFromStorage();
   }, [params.slug]);
 
-  const runSandbox = async () => {
-    if (!user) { router.push("/auth/login"); return; }
-    if (!sandboxPrompt.trim()) return;
-    setSandboxLoading(true);
-    setSandboxResult(null);
-    try {
-      const { data } = await api.post(`/models/${model!.id}/sandbox`, { prompt: sandboxPrompt, params: sandboxParams }, { timeout: 300000 });
-      setSandboxResult(data);
-    } catch (e: any) {
-      const detail = e.response?.data?.detail || "Sandbox error";
-      toast(detail, "error");
-      setSandboxResult({ output_type: "error", content: detail, mime_type: "text/plain", filename: null, latency_ms: 0 });
-    } finally {
-      setSandboxLoading(false);
-    }
-  };
-
   const handlePurchase = async () => {
     if (!user) { router.push("/auth/login"); return; }
+    if (!model) return;
     setPurchasing(true);
     try {
-      const { data } = await api.post("/payments/purchase", { model_id: model!.id });
-      router.push(`/purchase-success?model=${encodeURIComponent(model!.name)}&key=${encodeURIComponent(data.license_key || "")}`);
+      if (effectivePrice === 0) {
+        await api.post("/payments/purchase", { model_id: model.id });
+        router.push("/library");
+        toast("Model added to your library!", "success");
+      } else {
+        const body: any = { model_id: model.id };
+        if (rentalPeriod) body.rental_period = rentalPeriod;
+        const { data } = await api.post("/payments/create-checkout-session", body);
+        window.location.href = data.url;
+      }
     } catch (e: any) {
       toast(e.response?.data?.detail || "Purchase failed", "error");
     } finally {
       setPurchasing(false);
+    }
+  };
+
+  const handleSubmitReview = async () => {
+    if (newReview.rating === 0) { toast("Please select a rating", "error"); return; }
+    setSubmittingReview(true);
+    try {
+      const { data } = await api.post(`/reviews/${model!.id}`, newReview);
+      setReviews((prev) => [data, ...prev]);
+      setNewReview({ rating: 0, comment: "", is_anonymous: false });
+      setShowReviewForm(false);
+      toast("Review submitted!", "success");
+    } catch (e: any) {
+      toast(e.response?.data?.detail || "Failed to submit review", "error");
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const handleDeleteReview = async (reviewId: string) => {
+    if (!confirm("Delete your review?")) return;
+    try {
+      await api.delete(`/reviews/${reviewId}`);
+      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      toast("Review deleted", "info");
+    } catch (e: any) {
+      toast(e.response?.data?.detail || "Failed to delete", "error");
     }
   };
 
@@ -93,7 +114,10 @@ export default function ModelDetailPage({ params }: { params: { slug: string } }
 
   if (!model) return notFound();
 
-  const tabs = ["overview", "docs", "examples"] as const;
+  const isOnSale = model.sale_price && model.sale_price > 0 && (!model.sale_end || new Date(model.sale_end) > new Date());
+  const effectivePrice = isOnSale ? model.sale_price! : model.price;
+
+  const tabs = ["overview", "examples"] as const;
 
   return (
     <div className="pt-24 pb-20">
@@ -201,34 +225,6 @@ export default function ModelDetailPage({ params }: { params: { slug: string } }
                 </div>
               )}
 
-              {activeTab === "docs" && (
-                <div>
-                  <h3 className="text-white font-semibold mb-4 flex items-center gap-2">
-                    <Code2 className="w-5 h-5 text-brand-400" />
-                    API Integration
-                  </h3>
-                  <div className="rounded-xl overflow-hidden bg-black/40 border border-white/10">
-                    <div className="px-4 py-2 bg-white/5 border-b border-white/10 flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-red-500" />
-                      <div className="w-3 h-3 rounded-full bg-yellow-500" />
-                      <div className="w-3 h-3 rounded-full bg-green-500" />
-                      <span className="ml-2 text-xs text-white/30 font-mono">curl</span>
-                    </div>
-                    <pre className="p-5 text-sm font-mono text-green-300 overflow-x-auto">
-{`curl -X POST https://api.aimarket.dev/models/${model.slug}/infer \\
-  -H "Authorization: Bearer YOUR_LICENSE_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"prompt": "Your input here"}'`}
-                    </pre>
-                  </div>
-                  <p className="text-white/40 text-sm mt-4">
-                    License type: <span className="text-white/60">{model.license_type}</span>
-                    {" · "}
-                    Free trial: <span className="text-white/60">{model.free_trial_limit} requests</span>
-                  </p>
-                </div>
-              )}
-
               {activeTab === "examples" && (
                 <div className="space-y-4">
                   <h3 className="text-white font-semibold mb-4">Example I/O</h3>
@@ -255,172 +251,180 @@ export default function ModelDetailPage({ params }: { params: { slug: string } }
               )}
             </motion.div>
 
-            {/* Sandbox */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="glass-card p-8"
-            >
-              <h3 className="text-white font-semibold mb-4 flex items-center gap-2">
-                <Play className="w-5 h-5 text-brand-400" />
-                Live Sandbox
-                <span className="badge-brand ml-auto">{model.free_trial_limit} free trials</span>
+          {/* ─── Reviews ────────────────────────────────────── */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="glass-card p-8"
+          >
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-white font-semibold flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-amber-400" />
+                Reviews ({model.rating_count})
               </h3>
-              {/* Model Parameters */}
-              {(model.model_params?.length ?? 0) > 0 && (
-                <div className="mb-4 rounded-xl bg-white/[0.03] border border-white/[0.06] p-4">
-                  <h4 className="text-white/60 text-xs uppercase tracking-wider font-medium mb-3">Model Settings</h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {model.model_params.map((param: ModelParam) => (
-                      <div key={param.name}>
-                        <label className="text-white/50 text-xs font-medium mb-1 block">{param.label}</label>
-                        {param.description && <p className="text-white/30 text-[11px] mb-1">{param.description}</p>}
-                        {param.type === "select" && (
-                          <select
-                            value={sandboxParams[param.name] ?? param.default ?? ""}
-                            onChange={(e) => setSandboxParams((prev) => ({ ...prev, [param.name]: e.target.value }))}
-                            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-brand-500/30 appearance-none"
-                          >
-                            {(param.options || []).map((opt) => (
-                              <option key={opt.value} value={opt.value} className="bg-[#0e0e1a] text-white">{opt.label}</option>
-                            ))}
-                          </select>
-                        )}
-                        {param.type === "number" && (
-                          <input type="number" value={sandboxParams[param.name] ?? param.default ?? 0} min={param.min} max={param.max} step={param.step ?? 1}
-                            onChange={(e) => setSandboxParams((prev) => ({ ...prev, [param.name]: parseFloat(e.target.value) }))}
-                            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-brand-500/30" />
-                        )}
-                        {param.type === "text" && (
-                          <input type="text" value={sandboxParams[param.name] ?? param.default ?? ""}
-                            onChange={(e) => setSandboxParams((prev) => ({ ...prev, [param.name]: e.target.value }))}
-                            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-brand-500/30" />
-                        )}
-                        {param.type === "boolean" && (
-                          <label className="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" checked={!!sandboxParams[param.name]}
-                              onChange={(e) => setSandboxParams((prev) => ({ ...prev, [param.name]: e.target.checked }))}
-                              className="w-4 h-4 rounded border-white/20 bg-white/5 text-brand-500" />
-                            <span className="text-white/60 text-sm">{sandboxParams[param.name] ? "Enabled" : "Disabled"}</span>
-                          </label>
+              {user && (isPurchased || user.role === "admin") && !showReviewForm && (
+                <button onClick={() => setShowReviewForm(true)} className="btn-primary py-1.5 px-4 text-xs">
+                  Write a Review
+                </button>
+              )}
+            </div>
+
+            {/* Review Form */}
+            {showReviewForm && (
+              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="mb-6 p-5 rounded-xl bg-white/[0.03] border border-white/[0.08]">
+                <div className="flex items-center gap-1 mb-3">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <button key={s} onClick={() => setNewReview((r) => ({ ...r, rating: s }))}>
+                      <Star className={cn("w-6 h-6 transition-all", s <= newReview.rating ? "text-amber-400 fill-amber-400" : "text-white/15 hover:text-amber-400/50")} />
+                    </button>
+                  ))}
+                  <span className="ml-2 text-sm text-white/40">{newReview.rating > 0 ? `${newReview.rating}/5` : "Rate..."}</span>
+                </div>
+                <textarea
+                  value={newReview.comment}
+                  onChange={(e) => setNewReview((r) => ({ ...r, comment: e.target.value }))}
+                  placeholder="Share your experience with this model..."
+                  rows={3}
+                  className="input text-sm resize-none mb-3"
+                />
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newReview.is_anonymous}
+                      onChange={(e) => setNewReview((r) => ({ ...r, is_anonymous: e.target.checked }))}
+                      className="w-4 h-4 rounded border-white/20 bg-white/5 text-brand-500"
+                    />
+                    <span className="text-white/40 text-xs">Post anonymously</span>
+                  </label>
+                  <div className="flex gap-2">
+                    <button onClick={() => { setShowReviewForm(false); setNewReview({ rating: 0, comment: "", is_anonymous: false }); }} className="btn-secondary py-1.5 px-3 text-xs">Cancel</button>
+                    <button onClick={handleSubmitReview} disabled={submittingReview} className="btn-primary py-1.5 px-4 text-xs">
+                      {submittingReview ? <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : "Submit"}
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Only purchasers hint */}
+            {user && !isPurchased && user.role !== "admin" && (
+              <p className="text-white/25 text-xs mb-6">Purchase or rent this model to leave a review</p>
+            )}
+
+            {/* Reviews List */}
+            {reviews.length === 0 ? (
+              <div className="text-center py-8">
+                <MessageSquare className="w-10 h-10 text-white/5 mx-auto mb-2" />
+                <p className="text-white/25 text-sm">No reviews yet. Be the first!</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {reviews.map((r) => (
+                  <div key={r.id} className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.04]">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-0.5">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star key={s} className={cn("w-3.5 h-3.5", s <= r.rating ? "text-amber-400 fill-amber-400" : "text-white/10")} />
+                          ))}
+                        </div>
+                        <span className="text-white/60 text-sm font-medium">
+                          {r.is_anonymous ? "Anonymous" : (r.username || "User")}
+                        </span>
+                        {r.is_anonymous && <span className="text-[10px] text-white/20 bg-white/5 px-1.5 py-0.5 rounded-full">anon</span>}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-white/20 text-xs">{new Date(r.created_at).toLocaleDateString()}</span>
+                        {(user && (r.user_id === user.id || user.role === "admin")) && (
+                          <button onClick={() => handleDeleteReview(r.id)} className="text-white/15 hover:text-red-400 transition-colors" title="Delete">
+                            <X className="w-3.5 h-3.5" />
+                          </button>
                         )}
                       </div>
+                    </div>
+                    {r.comment && (
+                      <p className="text-white/50 text-sm leading-relaxed">{r.comment}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </motion.div>
+        </div>
+
+          {/* ─── Sidebar ─── */}
+          <div className="space-y-5 lg:sticky lg:top-24 lg:self-start"> 
+            {/* Purchase Card */}
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="glass-card p-6"
+            >
+              {!isPurchased && (model.rental_options?.length ?? 0) > 0 && model.price > 0 && (
+                <div className="mb-5">
+                  <p className="text-white/40 text-xs uppercase tracking-wider mb-3">Choose option</p>
+                  <div className="space-y-2">
+                    <button
+                      onClick={() => setRentalPeriod(null)}
+                      className={cn(
+                        "w-full flex items-center justify-between p-3 rounded-xl border transition-all text-sm",
+                        !rentalPeriod ? "border-brand-500/50 bg-brand-500/10 text-white" : "border-white/10 bg-white/3 text-white/50 hover:text-white hover:bg-white/5"
+                      )}
+                    >
+                      <span>Buy once</span>
+                      <span className="font-bold">{formatPrice(isOnSale ? model.sale_price! : model.price)}</span>
+                    </button>
+                    {model.rental_options.map((opt: RentalOption) => (
+                      <button
+                        key={opt.period}
+                        onClick={() => setRentalPeriod(opt.period)}
+                        className={cn(
+                          "w-full flex items-center justify-between p-3 rounded-xl border transition-all text-sm",
+                          rentalPeriod === opt.period ? "border-brand-500/50 bg-brand-500/10 text-white" : "border-white/10 bg-white/3 text-white/50 hover:text-white hover:bg-white/5"
+                        )}
+                      >
+                        <span>Rent {opt.period}ly</span>
+                        <span className="font-bold">${opt.price.toFixed(2)}</span>
+                      </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              <textarea
-                value={sandboxPrompt}
-                onChange={(e) => setSandboxPrompt(e.target.value)}
-                placeholder="Enter your prompt or test input..."
-                rows={4}
-                className="input font-mono text-sm resize-none mb-3"
-              />
-              <button
-                onClick={runSandbox}
-                disabled={sandboxLoading || !sandboxPrompt.trim()}
-                className="btn-primary"
-              >
-                {sandboxLoading ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Running...
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-4 h-4" />
-                    Run Model
-                  </>
-                )}
-              </button>
-
-              {sandboxResult && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="mt-4 p-4 rounded-xl bg-brand-500/10 border border-brand-500/20"
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <p className="text-xs text-brand-400 uppercase tracking-wider">Output</p>
-                    {sandboxResult.latency_ms > 0 && (
-                      <span className="text-xs text-white/30">{(sandboxResult.latency_ms / 1000).toFixed(1)}s</span>
-                    )}
+              {(!isPurchased || !model.rental_options?.length) && (
+                <div className="text-center mb-6">
+                  {isOnSale && (
+                    <div className="text-lg text-white/30 line-through mb-0.5">{formatPrice(model.price)}</div>
+                  )}
+                  <div className={cn(
+                    "text-4xl font-bold mb-1",
+                    effectivePrice === 0 ? "text-emerald-400" : isOnSale ? "text-amber-400" : "text-white"
+                  )}>
+                    {formatPrice(effectivePrice)}
                   </div>
-                  {sandboxResult.output_type === "error" && (
-                    <pre className="text-red-400 text-sm font-mono whitespace-pre-wrap">{sandboxResult.content}</pre>
+                  {isOnSale && model.sale_end && (
+                    <div className="text-amber-400/60 text-xs flex items-center justify-center gap-1 mt-1">
+                      Sale ends {new Date(model.sale_end).toLocaleDateString()}
+                    </div>
                   )}
-                  {sandboxResult.output_type === "text" && (
-                    <pre className="font-mono text-sm text-brand-100 whitespace-pre-wrap">{sandboxResult.content}</pre>
-                  )}
-                  {sandboxResult.output_type === "audio" && (
-                    <audio key={sandboxResult.content.slice(-16)} controls
-                      src={`data:${sandboxResult.mime_type};base64,${sandboxResult.content}`}
-                      className="w-full mt-1" />
-                  )}
-                  {sandboxResult.output_type === "image" && (
-                    <img key={sandboxResult.content.slice(-16)}
-                      src={`data:${sandboxResult.mime_type};base64,${sandboxResult.content}`}
-                      alt="model output" className="max-w-full rounded-lg mt-1" />
-                  )}
-                  {sandboxResult.output_type === "video" && (
-                    <video key={sandboxResult.content.slice(-16)} controls
-                      src={`data:${sandboxResult.mime_type};base64,${sandboxResult.content}`}
-                      className="w-full rounded-lg mt-1" />
-                  )}
-                  {(sandboxResult.output_type === "pdf" || sandboxResult.output_type === "excel") && (
-                    <button
-                      onClick={() => {
-                        const b = atob(sandboxResult.content);
-                        const ab = new ArrayBuffer(b.length);
-                        const ia = new Uint8Array(ab);
-                        for (let i = 0; i < b.length; i++) ia[i] = b.charCodeAt(i);
-                        const blob = new Blob([ab], { type: sandboxResult.mime_type });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement("a");
-                        a.href = url; a.download = sandboxResult.filename || `output.${sandboxResult.output_type}`;
-                        a.click(); URL.revokeObjectURL(url);
-                      }}
-                      className="flex items-center gap-2 px-4 py-2 rounded-lg bg-brand-600/20 border border-brand-500/30 text-brand-300 text-sm hover:bg-brand-600/30 transition-all"
-                    >
-                      Download {sandboxResult.filename || `output.${sandboxResult.output_type}`}
-                    </button>
-                  )}
-                </motion.div>
-              )}
-            </motion.div>
-          </div>
-
-          {/* ─── Sidebar ─── */}
-          <div className="space-y-5">
-            {/* Purchase Card */}
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="glass-card p-6 sticky top-24"
-            >
-              <div className="text-center mb-6">
-                <div className={cn(
-                  "text-4xl font-bold mb-1",
-                  model.price === 0 ? "text-emerald-400" : "text-white"
-                )}>
-                  {formatPrice(model.price)}
+                  {model.price > 0 && !isOnSale && <p className="text-white/40 text-sm">One-time purchase</p>}
+                  {model.price === 0 && <p className="text-emerald-400/60 text-sm">Forever free</p>}
                 </div>
-                {model.price > 0 && <p className="text-white/40 text-sm">One-time purchase</p>}
-                {model.price === 0 && <p className="text-emerald-400/60 text-sm">Forever free</p>}
-              </div>
+              )}
 
               <div className="space-y-3 mb-6">
                 {[
+                  isPurchased ? { icon: CheckCircle2, text: "You own this model - unlimited access" } : null,
                   { icon: CheckCircle2, text: "Lifetime license" },
                   { icon: CheckCircle2, text: "API access included" },
-                  { icon: CheckCircle2, text: `${model.free_trial_limit} free sandbox trials` },
+                  { icon: Library, text: "Use it from your library after purchase" },
                   { icon: CheckCircle2, text: "Commercial use allowed" },
                   { icon: Lock, text: "Secure license key" },
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center gap-2.5 text-sm text-white/60">
-                    <item.icon className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                ].filter(Boolean).map((item, i) => item && (
+                  <div key={i} className={cn("flex items-center gap-2.5 text-sm", item.icon === CheckCircle2 && isPurchased && i === 0 ? "text-emerald-300" : "text-white/60")}>
+                    <item.icon className={cn("w-4 h-4 flex-shrink-0", item.icon === CheckCircle2 && isPurchased && i === 0 ? "text-emerald-400" : "text-emerald-400")} />
                     {item.text}
                   </div>
                 ))}
@@ -428,20 +432,50 @@ export default function ModelDetailPage({ params }: { params: { slug: string } }
 
               <button
                 onClick={handlePurchase}
-                disabled={purchasing}
-                className="btn-primary w-full justify-center py-3.5"
+                disabled={purchasing || isPurchased}
+                className={cn(
+                  "w-full justify-center py-3.5 transition-all duration-300",
+                  isPurchased
+                    ? "btn-primary bg-emerald-600 hover:bg-emerald-500 border-emerald-500/30 cursor-default"
+                    : effectivePrice === 0
+                      ? "btn-primary"
+                      : "btn-secondary"
+                )}
               >
-                {purchasing ? (
+                {isPurchased ? (
+                  <>
+                    <CheckCircle2 className="w-5 h-5" />
+                    Already Purchased
+                  </>
+                ) : purchasing ? (
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 ) : (
                   <>
                     <ShoppingCart className="w-5 h-5" />
-                    {model.price === 0 ? "Get for Free" : `Buy for ${formatPrice(model.price)}`}
+                    {effectivePrice === 0
+                      ? "Get for Free"
+                      : rentalPeriod
+                        ? `Rent ${rentalPeriod}ly for ${formatPrice(model.rental_options?.find((r: RentalOption) => r.period === rentalPeriod)?.price ?? 0)}`
+                        : `Buy for ${formatPrice(effectivePrice)}`
+                    }
                   </>
                 )}
               </button>
 
-              {!user && (
+              {isPurchased && (
+                <Link href="/library" className="btn-outline w-full justify-center py-3 mt-2 text-sm">
+                  <Library className="w-4 h-4" />
+                  Open in My Library
+                </Link>
+              )}
+
+              {!isPurchased && user && (
+                <p className="text-center text-white/30 text-xs mt-3">
+                  Purchase or rent to use it from your library.
+                </p>
+              )}
+
+              {!isPurchased && !user && (
                 <p className="text-center text-white/30 text-xs mt-3">
                   <Link href="/auth/login" className="text-brand-400 hover:underline">Sign in</Link>
                   {" "}to purchase

@@ -12,14 +12,17 @@ class AIModelBase(BaseModel):
     category: ModelCategory = ModelCategory.other
     tags: List[str] = []
     price: float = Field(0.0, ge=0)
+    sale_price: Optional[float] = Field(None, ge=0)
+    sale_end: Optional[datetime] = None
     thumbnail_url: Optional[str] = None
     demo_url: Optional[str] = None
     example_input: Optional[str] = None
     example_output: Optional[str] = None
     tech_stack: List[str] = []
-    input_types: List[str] = []   # e.g. ["text", "image", "audio"]
-    output_types: List[str] = []  # e.g. ["text", "audio"]
-    model_params: List[Any] = []  # parameter definitions for sandbox UI
+    input_types: List[str] = []
+    output_types: List[str] = []
+    model_params: List[Any] = []
+    rental_options: List[Any] = []  # e.g. [{"period":"day","price":1.99}]
     license_type: str = "Commercial"
     version: str = "1.0.0"
     free_trial_limit: int = 5
@@ -36,7 +39,20 @@ class AIModelUpdate(BaseModel):
     category: Optional[ModelCategory] = None
     tags: Optional[List[str]] = None
     price: Optional[float] = None
+    sale_price: Optional[float] = None
+    sale_end: Optional[datetime] = None
     thumbnail_url: Optional[str] = None
+    demo_url: Optional[str] = None
+    example_input: Optional[str] = None
+    example_output: Optional[str] = None
+    tech_stack: Optional[List[str]] = None
+    input_types: Optional[List[str]] = None
+    output_types: Optional[List[str]] = None
+    model_params: Optional[List[Any]] = None
+    rental_options: Optional[List[Any]] = None  # e.g. [{"period":"day","price":1.99}]
+    license_type: Optional[str] = None
+    version: Optional[str] = None
+    free_trial_limit: Optional[int] = None
     status: Optional[ModelStatus] = None
 
 
@@ -58,6 +74,7 @@ class AIModelOut(AIModelBase):
     rating_count: int
     total_revenue: float
     docker_image_tag: Optional[str] = None
+    csv_template_path: Optional[str] = None
     developer: DeveloperOut
     created_at: datetime
     updated_at: datetime
@@ -73,6 +90,8 @@ class AIModelListOut(BaseModel):
     category: ModelCategory
     tags: List[str]
     price: float
+    sale_price: Optional[float] = None
+    sale_end: Optional[datetime] = None
     thumbnail_url: Optional[str] = None
     is_featured: bool
     total_downloads: int
@@ -81,6 +100,7 @@ class AIModelListOut(BaseModel):
     input_types: List[str] = []
     output_types: List[str] = []
     model_params: List[Any] = []
+    rental_options: List[Any] = []
     developer: DeveloperOut
     created_at: datetime
 

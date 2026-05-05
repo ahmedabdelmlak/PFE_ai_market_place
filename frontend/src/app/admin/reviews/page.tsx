@@ -11,6 +11,7 @@ interface AdminReview {
   id: string;
   rating: number;
   comment: string | null;
+  is_anonymous: boolean;
   user_id: string;
   user_name: string;
   model_id: string;
@@ -134,6 +135,7 @@ export default function AdminReviewsPage() {
                         ))}
                       </div>
                       <span className="text-white text-sm font-medium">{r.user_name}</span>
+                      {r.is_anonymous && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/5 text-white/30">anon</span>}
                       <span className="text-white/20">→</span>
                       <span className="text-white/60 text-sm">{r.model_name}</span>
                     </div>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Settings, Server, Database, Shield, RefreshCcw } from "lucide-react";
 import api from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
 
 export default function AdminSettingsPage() {
   const [stats, setStats] = useState<any>(null);
@@ -42,7 +42,7 @@ export default function AdminSettingsPage() {
               { label: "Total Models", value: stats?.total_models ?? "—" },
               { label: "Approved Models", value: stats?.approved_models ?? "—" },
               { label: "Pending Models", value: stats?.pending_models ?? "—" },
-              { label: "Total Revenue", value: stats?.total_revenue ? `$${Number(stats.total_revenue).toFixed(2)}` : "$0.00" },
+              { label: "Total Revenue", value: formatPrice(stats?.total_revenue || 0) },
             ].map((row) => (
               <div key={row.label} className="flex items-center justify-between py-2 border-b border-white/[0.04] last:border-0">
                 <span className="text-white/50 text-sm">{row.label}</span>

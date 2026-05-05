@@ -12,6 +12,12 @@ class PurchaseStatus(str, enum.Enum):
     completed = "completed"
     failed = "failed"
     refunded = "refunded"
+    expired = "expired"
+
+
+class PurchaseType(str, enum.Enum):
+    buy = "buy"
+    rent = "rent"
 
 
 class Purchase(Base):
@@ -19,10 +25,12 @@ class Purchase(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     amount = Column(Float, nullable=False)
-    currency = Column(String(10), default="USD")
+    currency = Column(String(10), default="TND")
     status = Column(SAEnum(PurchaseStatus), default=PurchaseStatus.pending)
+    purchase_type = Column(String(10), default="buy")
     license_key = Column(String(64), unique=True, nullable=True)
     transaction_id = Column(String(200), nullable=True)
+    rental_expires_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     expires_at = Column(DateTime, nullable=True)
 

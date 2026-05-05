@@ -8,7 +8,7 @@ from models.user import UserRole
 
 class UserBase(BaseModel):
     email: EmailStr
-    username: str = Field(..., min_length=3, max_length=50)
+    username: str = Field("", min_length=0, max_length=50)
     full_name: Optional[str] = None
 
 

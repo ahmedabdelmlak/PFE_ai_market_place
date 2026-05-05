@@ -17,7 +17,10 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 
 
-DOCKER_TEST_DIR = "/app/docker_tests"
+DOCKER_TEST_DIR = os.getenv("DOCKER_TEST_DIR", "/app/docker_tests")
+if os.name == 'nt' and DOCKER_TEST_DIR == "/app/docker_tests":
+    DOCKER_TEST_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "docker_tests"))
+
 CONTAINER_TIMEOUT = 60  # seconds to wait for the container
 
 
@@ -120,7 +123,7 @@ async def test_docker_image(
         # ── 3. Run health check ─────────────────────────────────
         run_cmd = (
             f"docker run --rm --name {tag}-run "
-            f"--memory=512m --cpus=1 "               # resource limits
+            f"--memory=4096m --cpus=1 "               # resource limits
             f"--network=none "                        # no network for safety
             f"{tag} "
             f"timeout {CONTAINER_TIMEOUT} sh -c "
@@ -197,6 +200,7 @@ async def test_prebuilt_image(
     image_tag: str,
     model_name: str,
     test_id: str | None = None,
+    input_types: list[str] | None = None,
 ) -> DockerTestResult:
     """
     End-to-end test of a pre-built Docker image:
@@ -221,12 +225,49 @@ async def test_prebuilt_image(
         output_dir = os.path.join(workdir, "output")
         os.makedirs(output_dir, exist_ok=True)
 
-        # Build staging sandbox dir with dummy input
+        # Build staging sandbox dir with dummy input tailored to the model's input types
         staging_sandbox = os.path.join(workdir, "staging", "sandbox", "output")
         os.makedirs(staging_sandbox, exist_ok=True)
+        input_types = (input_types or []) if isinstance(input_types, list) else []
+        has_image = "image" in input_types
+        has_audio = "audio" in input_types
+        has_csv = "csv" in input_types
+        has_text = (not input_types) or "text" in input_types
+
         input_file = os.path.join(workdir, "staging", "sandbox", "input.txt")
-        with open(input_file, "w") as f:
-            f.write("Hello, this is a platform automated test. Please process this text.")
+
+        if has_image:
+            # Generate a minimal 1x1 white PNG (valid image for testing)
+            test_img_path = os.path.join(workdir, "staging", "sandbox", "input_image.png")
+            _write_minimal_png(test_img_path)
+            if has_text:
+                with open(input_file, "w") as f:
+                    f.write("Remove the background from /sandbox/input_image.png")
+            else:
+                with open(input_file, "w") as f:
+                    f.write("/sandbox/input_image.png")
+        elif has_audio:
+            test_audio_path = os.path.join(workdir, "staging", "sandbox", "input_audio.wav")
+            _write_minimal_wav(test_audio_path)
+            if has_text:
+                with open(input_file, "w") as f:
+                    f.write("Transcribe /sandbox/input_audio.wav")
+            else:
+                with open(input_file, "w") as f:
+                    f.write("/sandbox/input_audio.wav")
+        elif has_csv:
+            test_csv_path = os.path.join(workdir, "staging", "sandbox", "input_data.csv")
+            with open(test_csv_path, "w") as f:
+                f.write("f1,f2,f3,f4,f5,f6,f7,f8,f9,f10\n5.1,3.5,1.4,0.2,0.5,0.8,2.1,0.3,1.2,0.9\n6.2,2.9,4.3,1.3,0.7,1.2,3.0,0.5,2.1,1.5\n5.9,3.0,5.1,1.8,0.3,0.6,1.8,0.2,0.9,0.7\n")
+            if has_text:
+                with open(input_file, "w") as f:
+                    f.write("Analyze /sandbox/input_data.csv")
+            else:
+                with open(input_file, "w") as f:
+                    f.write("/sandbox/input_data.csv")
+        else:
+            with open(input_file, "w") as f:
+                f.write("Hello, this is a platform automated test. Please process this text.")
 
         # Write empty params.json (auto-test uses defaults)
         import json
@@ -237,7 +278,7 @@ async def test_prebuilt_image(
         # 1. Create container
         rc, stdout, stderr = await _run(
             f"docker create --name {container_name} "
-            f"--memory=512m --cpus=1 --network=none {image_tag}",
+            f"--memory=4096m --cpus=1 --network=none {image_tag}",
             timeout=30,
         )
         if rc != 0:
@@ -326,3 +367,39 @@ async def test_prebuilt_image(
             shutil.rmtree(workdir, ignore_errors=True)
         except Exception:
             pass
+
+
+def _write_minimal_png(path: str) -> None:
+    """Write a minimal valid 1x1 white PNG file (67 bytes)."""
+    import struct, zlib
+    def chunk(ctype: bytes, data: bytes) -> bytes:
+        c = ctype + data
+        return struct.pack(">I", len(data)) + c + struct.pack(">I", zlib.crc32(c) & 0xFFFFFFFF)
+    header = b"\x89PNG\r\n\x1a\n"
+    ihdr = chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))  # 1x1, RGB=2
+    idat = chunk(b"IDAT", zlib.compress(b"\x00\xff\xff\xff"))  # white pixel
+    iend = chunk(b"IEND", b"")
+    with open(path, "wb") as f:
+        f.write(header + ihdr + idat + iend)
+
+
+def _write_minimal_wav(path: str) -> None:
+    """Write a minimal valid WAV file (44 bytes + silence samples)."""
+    import struct
+    sample_rate = 44100
+    num_channels = 1
+    bits_per_sample = 16
+    num_samples = sample_rate  # 1 second
+    data_size = num_samples * num_channels * bits_per_sample // 8
+    with open(path, "wb") as f:
+        f.write(b"RIFF")
+        f.write(struct.pack("<I", 36 + data_size))
+        f.write(b"WAVE")
+        f.write(b"fmt ")
+        f.write(struct.pack("<IHHIIHH", 16, 1, num_channels, sample_rate,
+                            sample_rate * num_channels * bits_per_sample // 8,
+                            num_channels * bits_per_sample // 8,
+                            bits_per_sample))
+        f.write(b"data")
+        f.write(struct.pack("<I", data_size))
+        f.write(b"\x00" * data_size)

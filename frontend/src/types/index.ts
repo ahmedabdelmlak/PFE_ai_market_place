@@ -1,7 +1,8 @@
 export type UserRole = "user" | "developer" | "admin";
 export type ModelCategory = "nlp" | "vision" | "audio" | "multimodal" | "code" | "data" | "other";
 export type ModelStatus = "pending" | "approved" | "rejected" | "draft";
-export type PurchaseStatus = "pending" | "completed" | "failed" | "refunded";
+export type PurchaseStatus = "pending" | "completed" | "failed" | "refunded" | "expired";
+export type PurchaseType = "buy" | "rent";
 
 export interface User {
   id: string;
@@ -35,6 +36,24 @@ export interface ModelParam {
   name: string;
   label: string;
   type: "select" | "number" | "text" | "boolean";
+  options?: ModelParamOption[];
+  default?: string | number | boolean;
+  description?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
+export interface RentalOption {
+  period: string;
+  price: number;
+  label?: string;
+}
+
+export interface ModelParam {
+  name: string;
+  label: string;
+  type: "select" | "number" | "text" | "boolean";
   options?: ModelParamOption[];   // for "select" type
   default?: string | number | boolean;
   description?: string;
@@ -52,6 +71,8 @@ export interface AIModel {
   category: ModelCategory;
   tags: string[];
   price: number;
+  sale_price?: number | null;
+  sale_end?: string | null;
   is_featured: boolean;
   thumbnail_url?: string;
   demo_url?: string;
@@ -61,6 +82,7 @@ export interface AIModel {
   input_types: string[];
   output_types: string[];
   model_params: ModelParam[];
+  rental_options: RentalOption[];
   license_type: string;
   version: string;
   free_trial_limit: number;
@@ -70,6 +92,7 @@ export interface AIModel {
   total_revenue: number;
   status: ModelStatus;
   docker_image_tag?: string;
+  csv_template_path?: string;
   developer: Developer;
   created_at: string;
   updated_at: string;
@@ -80,7 +103,9 @@ export interface Purchase {
   amount: number;
   currency: string;
   status: PurchaseStatus;
+  purchase_type?: PurchaseType;
   license_key?: string;
+  rental_expires_at?: string | null;
   created_at: string;
 }
 
@@ -88,6 +113,8 @@ export interface AuthToken {
   access_token: string;
   token_type: string;
   user: User;
+  refresh_token: string;
+  expires_in: number;
 }
 
 export interface PlatformStats {
@@ -165,4 +192,27 @@ export interface Notification {
   link?: string | null;
   reference_id?: string | null;
   created_at: string;
+}
+
+export interface CheckoutSessionResponse {
+  url: string;
+}
+
+export interface VerifyCheckoutResponse {
+  id: string;
+  amount: number;
+  currency: string;
+  license_key?: string;
+  model_name: string;
+  created_at: string;
+}
+
+export interface Review {
+  id: string;
+  rating: number;
+  comment?: string | null;
+  is_anonymous: boolean;
+  username?: string | null;
+  created_at: string;
+  user_id: string;
 }

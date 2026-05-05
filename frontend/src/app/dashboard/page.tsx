@@ -3,23 +3,22 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
-  ShoppingBag, Key, User, Calendar, Copy, CheckCheck,
-  Clock, ChevronRight, Bot
+  ShoppingBag, Library, User, Calendar,
+  Clock, ChevronRight, Bot, ArrowRight
 } from "lucide-react";
 import api from "@/lib/api";
-import { Purchase, User as UserType } from "@/types";
+import { Purchase } from "@/types";
 import { useAuthStore } from "@/store/authStore";
 import { useRouter } from "next/navigation";
 import { formatDate, formatPrice, cn } from "@/lib/utils";
-import { toast } from "@/components/ui/Toaster";
 import Link from "next/link";
 
 export default function DashboardPage() {
   const router = useRouter();
   const { user, loadFromStorage } = useAuthStore();
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [libraryCount, setLibraryCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
     loadFromStorage();
@@ -27,18 +26,17 @@ export default function DashboardPage() {
       router.push("/auth/login");
       return;
     }
-    api.get("/payments/my-purchases")
-      .then((r) => setPurchases(r.data))
+    Promise.all([
+      api.get("/payments/my-purchases"),
+      api.get("/payments/library"),
+    ])
+      .then(([purchasesRes, libraryRes]) => {
+        setPurchases(purchasesRes.data);
+        setLibraryCount(libraryRes.data.length);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
-
-  const copyKey = async (key: string) => {
-    await navigator.clipboard.writeText(key);
-    setCopiedKey(key);
-    toast("License key copied!", "success");
-    setTimeout(() => setCopiedKey(null), 2000);
-  };
 
   if (!user) return null;
 
@@ -48,20 +46,26 @@ export default function DashboardPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-white">Dashboard</h1>
-            <p className="text-white/40 mt-1">Welcome back, {user.full_name || user.username}</p>
+            <h1 className="text-3xl font-bold text-white">My Library</h1>
+            <p className="text-white/40 mt-1">Your purchased and rented AI models</p>
           </div>
-          <Link href="/profile" className="btn-secondary py-2 px-4 text-sm">
-            <User className="w-4 h-4" />
-            Edit Profile
-          </Link>
+          <div className="flex gap-2">
+            <Link href="/library" className="btn-primary py-2 px-4 text-sm">
+              <Library className="w-4 h-4" />
+              My Library
+            </Link>
+            <Link href="/profile" className="btn-secondary py-2 px-4 text-sm">
+              <User className="w-4 h-4" />
+              Edit Profile
+            </Link>
+          </div>
         </div>
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
           {[
-            { label: "Purchases", value: purchases.length, icon: ShoppingBag, color: "from-brand-500 to-purple-600" },
-            { label: "Active Licenses", value: purchases.filter((p) => p.status === "completed").length, icon: Key, color: "from-emerald-500 to-teal-600" },
+            { label: "My Models", value: libraryCount, icon: Library, color: "from-emerald-500 to-teal-600" },
+            { label: "Total Spent", value: formatPrice(purchases.reduce((s, p) => s + (p.status === "completed" ? p.amount : 0), 0)), icon: ShoppingBag, color: "from-brand-500 to-purple-600" },
             { label: "Member Since", value: formatDate(user.created_at).split(",")[0], icon: Calendar, color: "from-amber-500 to-orange-600" },
           ].map((s, i) => (
             <motion.div
@@ -80,17 +84,17 @@ export default function DashboardPage() {
           ))}
         </div>
 
-        {/* Purchases */}
+        {/* Purchase History */}
         <div className="glass-card p-6">
           <h2 className="text-white font-semibold mb-5 flex items-center gap-2">
             <ShoppingBag className="w-5 h-5 text-brand-400" />
-            My Purchases
+            Purchase History
           </h2>
 
           {loading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-20 bg-white/3 rounded-xl animate-pulse" />
+                <div key={i} className="h-16 bg-white/3 rounded-xl animate-pulse" />
               ))}
             </div>
           ) : purchases.length === 0 ? (
@@ -106,10 +110,10 @@ export default function DashboardPage() {
             <div className="space-y-3">
               {purchases.map((p) => (
                 <div key={p.id} className="p-4 rounded-xl bg-white/3 border border-white/5 hover:border-white/10 transition-all">
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-lg bg-brand-500/20 flex items-center justify-center">
-                        <Key className="w-4 h-4 text-brand-400" />
+                        <ShoppingBag className="w-4 h-4 text-brand-400" />
                       </div>
                       <div>
                         <p className="text-white text-sm font-medium">
@@ -128,25 +132,17 @@ export default function DashboardPage() {
                       {p.status}
                     </span>
                   </div>
-                  {p.license_key && (
-                    <div className="flex items-center gap-2 mt-2">
-                      <code className="flex-1 text-xs font-mono text-white/40 bg-black/20 px-3 py-2 rounded-lg truncate">
-                        {p.license_key}
-                      </code>
-                      <button
-                        onClick={() => copyKey(p.license_key!)}
-                        className="p-2 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-all"
-                      >
-                        {copiedKey === p.license_key ? (
-                          <CheckCheck className="w-4 h-4 text-emerald-400" />
-                        ) : (
-                          <Copy className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-                  )}
                 </div>
               ))}
+            </div>
+          )}
+
+          {libraryCount > 0 && (
+            <div className="mt-6 pt-4 border-t border-white/5 text-center">
+              <Link href="/library" className="text-brand-400 hover:text-brand-300 text-sm flex items-center justify-center gap-1 transition-colors">
+                View all {libraryCount} models in My Library
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
           )}
         </div>

@@ -3,13 +3,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
+import asyncio
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
 from config import settings
 from database import create_tables
-from routers import auth, models, users, developer, admin, payments, reviews, reports, notifications
+from routers import auth, models, users, developer, admin, payments, reviews, reports, notifications, wishlist
 
 # ─── Rate Limiter ────────────────────────────────────────────
 limiter = Limiter(key_func=get_remote_address, default_limits=["200/minute"])
@@ -60,6 +61,22 @@ app.include_router(payments.router)
 app.include_router(reviews.router)
 app.include_router(reports.router)
 app.include_router(notifications.router)
+app.include_router(wishlist.router)
+
+
+# Queue processor startup via lifespan
+from contextlib import asynccontextmanager
+from services.resource_manager import start_queue_processor
+
+@asynccontextmanager
+async def lifespan(app):
+    """Start background services on app startup."""
+    task = asyncio.create_task(start_queue_processor())
+    print("[MAIN] Queue processor started", flush=True)
+    yield
+    task.cancel()
+
+app.router.lifespan_context = lifespan
 
 
 @app.get("/health", tags=["Health"])

@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { User as UserIcon, Mail, Building2, Globe, FileText, Save, ArrowLeft } from "lucide-react";
+import { User as UserIcon, Mail, Building2, Globe, FileText, Save, ArrowLeft, Lock, Eye, EyeOff } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "@/components/ui/Toaster";
 import api from "@/lib/api";
@@ -12,6 +12,9 @@ export default function ProfilePage() {
   const router = useRouter();
   const { user, loadFromStorage } = useAuthStore();
   const [isLoading, setIsLoading] = useState(false);
+  const [passForm, setPassForm] = useState({ current_password: "", new_password: "" });
+  const [showPass, setShowPass] = useState(false);
+  const [passLoading, setPassLoading] = useState(false);
   const [form, setForm] = useState({
     full_name: "",
     bio: "",
@@ -51,6 +54,24 @@ export default function ProfilePage() {
       toast(err.response?.data?.detail || "Update failed", "error");
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passForm.current_password || !passForm.new_password) {
+      toast("Both fields are required", "error");
+      return;
+    }
+    setPassLoading(true);
+    try {
+      await api.post("/users/change-password", passForm);
+      setPassForm({ current_password: "", new_password: "" });
+      toast("Password changed successfully", "success");
+    } catch (err: any) {
+      toast(err.response?.data?.detail || "Failed to change password", "error");
+    } finally {
+      setPassLoading(false);
     }
   };
 
@@ -109,7 +130,7 @@ export default function ProfilePage() {
                     type="text"
                     value={form.full_name}
                     onChange={(e) => set("full_name", e.target.value)}
-                    placeholder="John Doe"
+                    placeholder="Ahmed Abdelmalak"
                     className="input pl-10"
                   />
                 </div>
@@ -188,6 +209,53 @@ export default function ProfilePage() {
               </button>
             </form>
           </div>
+        </motion.div>
+
+        {/* Change Password */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="glass-card p-8"
+        >
+          <h2 className="text-white font-semibold mb-2 flex items-center gap-2">
+            <Lock className="w-5 h-5 text-brand-400" />
+            Change Password
+          </h2>
+          <p className="text-white/40 text-sm mb-6">Update your account password</p>
+
+          <form onSubmit={handleChangePassword} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-white/60 mb-2">Current Password</label>
+                <input
+                  type="password"
+                  value={passForm.current_password}
+                  onChange={(e) => setPassForm((p) => ({ ...p, current_password: e.target.value }))}
+                  placeholder="••••••••"
+                  className="input"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-white/60 mb-2">New Password</label>
+                <div className="relative">
+                  <input
+                    type={showPass ? "text" : "password"}
+                    value={passForm.new_password}
+                    onChange={(e) => setPassForm((p) => ({ ...p, new_password: e.target.value }))}
+                    placeholder="Min 8 chars, 1 uppercase, 1 number"
+                    className="input pr-10"
+                  />
+                  <button type="button" onClick={() => setShowPass(!showPass)} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60">
+                    {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <button type="submit" disabled={passLoading} className="btn-primary py-2.5 px-5">
+              {passLoading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : "Update Password"}
+            </button>
+          </form>
         </motion.div>
       </div>
     </div>

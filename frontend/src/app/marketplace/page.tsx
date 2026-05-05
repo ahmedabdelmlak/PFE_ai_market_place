@@ -40,6 +40,7 @@ function MarketplaceInner() {
   const [priceFilter, setPriceFilter] = useState<"all" | "free" | "paid">("all");
   const [featured, setFeatured] = useState(searchParams.get("featured") === "true");
   const [total, setTotal] = useState(0);
+  const [purchasedIds, setPurchasedIds] = useState<Set<string>>(new Set());
 
   const fetchModels = useCallback(async () => {
     setLoading(true);
@@ -51,12 +52,14 @@ function MarketplaceInner() {
       if (priceFilter === "free") params.max_price = "0";
       if (priceFilter === "paid") params.min_price = "0.01";
 
-      const [modelsRes, countRes] = await Promise.all([
+      const [modelsRes, countRes, purchasedRes] = await Promise.all([
         api.get("/models", { params }),
         api.get("/models/count"),
+        api.get("/payments/purchased-ids").catch(() => ({ data: { model_ids: [] } })),
       ]);
       setModels(modelsRes.data);
       setTotal(countRes.data.count);
+      setPurchasedIds(new Set(purchasedRes.data.model_ids));
     } catch {
       setModels([]);
     } finally {
@@ -143,7 +146,7 @@ function MarketplaceInner() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
               {models.map((model, i) => (
                 <motion.div key={model.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
-                  <ModelCard model={model} />
+                  <ModelCard model={model} isPurchased={purchasedIds.has(model.id)} />
                 </motion.div>
               ))}
             </div>

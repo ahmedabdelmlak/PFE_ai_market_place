@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Eye, EyeOff, Bot, ArrowRight, Mail, Lock, User, CheckCircle2 } from "lucide-react";
+import { Eye, EyeOff, Bot, ArrowRight, Mail, Lock, CheckCircle2, User } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "@/components/ui/Toaster";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const { register, isLoading } = useAuthStore();
   const [form, setForm] = useState({
-    email: "", username: "", full_name: "", password: "", confirmPassword: "",
+    email: "", full_name: "", password: "", confirmPassword: "",
   });
   const [showPass, setShowPass] = useState(false);
   const [role, setRole] = useState<"user" | "developer">("user");
@@ -33,9 +33,9 @@ export default function RegisterPage() {
       return;
     }
     try {
-      await register(form.email, form.username, form.password, form.full_name, role);
-      toast("Account created! Please sign in.", "success");
-      router.push("/auth/login");
+      await register(form.email, form.password, form.full_name, role);
+      toast("Check your email for the verification code", "success");
+      router.push(`/auth/verify-email?email=${encodeURIComponent(form.email)}`);
     } catch (err: any) {
       toast(err.message, "error");
     }
@@ -96,25 +96,8 @@ export default function RegisterPage() {
                   type="text"
                   value={form.full_name}
                   onChange={(e) => set("full_name", e.target.value)}
-                  placeholder="John Doe"
+                  placeholder="Ahmed Abdelmalak"
                   className="input pl-10"
-                />
-              </div>
-            </div>
-
-            {/* Username */}
-            <div>
-              <label className="block text-sm font-medium text-white/60 mb-2">Username</label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/30 text-sm">@</span>
-                <input
-                  type="text"
-                  value={form.username}
-                  onChange={(e) => set("username", e.target.value.toLowerCase().replace(/\s/g, ""))}
-                  placeholder="johndoe"
-                  required
-                  minLength={3}
-                  className="input pl-8"
                 />
               </div>
             </div>
